@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project data
+# Raw FD001 text files in data/raw/ are committed; generated data is not.
+data/processed/
+# Original NASA download (relevant files are extracted into data/raw/)
+CMAPSSData.zip
+
+# Windows download metadata created when copying files into WSL
+*:Zone.Identifier
