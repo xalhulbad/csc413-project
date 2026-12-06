@@ -100,23 +100,35 @@ def apply_minmax(df, stats):
 
 # ---------------------------------------------------------------- windows ---
 
-def make_windows(df, W):
+def make_windows(df, W, return_meta=False):
     """Step 6 (train/val): every length-W window with stride 1, per engine.
 
     The label is the capped target y at the window's final cycle. Windows
     never cross engine boundaries. Returns X (N, W, 14) and y (N,).
     """
-    X, y = [], []
-    for _, g in df.sort_values(["unit", "cycle"]).groupby("unit"):
+    X, y, y_raw, units, cycles = [], [], [], [], []
+    for unit_id, g in df.sort_values(["unit", "cycle"]).groupby("unit"):
         feats = g[SENSORS].to_numpy(dtype=np.float32)
         targets = g["y"].to_numpy(dtype=np.float32)
         if len(g) < W:
-            continue  # cannot happen in FD001 train (shortest engine: 128)
-        # shape (n_windows, 14, W) -> (n_windows, W, 14)
+            continue
         windows = np.lib.stride_tricks.sliding_window_view(feats, W, axis=0)
         X.append(windows.transpose(0, 2, 1))
         y.append(targets[W - 1:])
-    return np.concatenate(X), np.concatenate(y)
+        if return_meta:
+            y_raw.append(g["RUL"].to_numpy(dtype=np.float32)[W - 1:])
+            cyc = g["cycle"].to_numpy(dtype=np.int64)[W - 1:]
+            cycles.append(cyc)
+            units.append(np.full(len(cyc), unit_id, dtype=np.int64))
+    X_arr, y_arr = np.concatenate(X), np.concatenate(y)
+    if return_meta:
+        meta = {
+            "y_uncapped": np.concatenate(y_raw),
+            "units": np.concatenate(units),
+            "cycles": np.concatenate(cycles),
+        }
+        return X_arr, y_arr, meta
+    return X_arr, y_arr
 
 
 def make_test_windows(df, test_rul, W):
@@ -130,6 +142,31 @@ def make_test_windows(df, test_rul, W):
             raise ValueError(f"Test unit {g['unit'].iat[0]} has only {len(g)} cycles (< W={W})")
         X.append(g[SENSORS].to_numpy(dtype=np.float32)[-W:])
     return np.stack(X), test_rul.astype(np.float32)
+
+
+def make_test_trajectories(unit_ids, W=30, R_max=125, seed=42, raw_dir=RAW_DIR):
+    train, test, test_rul = load_raw(raw_dir)
+    train = add_rul_target(drop_unhelpful_columns(train), R_max)
+    test = drop_unhelpful_columns(test)
+
+    fit_units, _ = split_engines(train["unit"].unique(), seed)
+    stats = fit_minmax(train[train["unit"].isin(fit_units)])
+    test = apply_minmax(test, stats)
+
+    trajectories = {}
+    for unit_id in unit_ids:
+        g = test[test["unit"] == unit_id].sort_values("cycle")
+        feats = g[SENSORS].to_numpy(dtype=np.float32)
+        cycles = g["cycle"].to_numpy(dtype=np.int64)
+        windows = np.lib.stride_tricks.sliding_window_view(feats, W, axis=0).transpose(0, 2, 1)
+        final_rul = float(test_rul[unit_id - 1])
+        true_rul = final_rul + (cycles[-1] - cycles[W - 1:])
+        trajectories[int(unit_id)] = {
+            "X": windows,
+            "cycles": cycles[W - 1:],
+            "true_rul": true_rul.astype(np.float32),
+        }
+    return trajectories
 
 
 # ------------------------------------------------------------------ entry ---
@@ -157,12 +194,15 @@ def make_datasets(W=30, R_max=125, seed=0, raw_dir=RAW_DIR):
     fit_df, val_df, test = (apply_minmax(d, stats) for d in (fit_df, val_df, test))
 
     X_train, y_train = make_windows(fit_df, W)
-    X_val, y_val = make_windows(val_df, W)
+    X_val, y_val, val_meta = make_windows(val_df, W, return_meta=True)
     X_test, y_test = make_test_windows(test, test_rul, W)
 
     return {
         "X_train": X_train, "y_train": y_train,
         "X_val": X_val, "y_val": y_val,
+        "y_val_uncapped": val_meta["y_uncapped"],
+        "val_window_units": val_meta["units"],
+        "val_window_cycles": val_meta["cycles"],
         "X_test": X_test, "y_test": y_test,
         "train_units": fit_units, "val_units": val_units,
         "minmax": {"min": stats["min"].tolist(), "max": stats["max"].tolist()},
@@ -196,6 +236,10 @@ def _sanity_check(W=30, R_max=125, seed=0):
     # Fitting data spans exactly [0, 1]; targets respect the cap.
     assert np.isclose(ds["X_train"].min(), 0) and np.isclose(ds["X_train"].max(), 1)
     assert ds["y_train"].max() == R_max and ds["y_train"].min() == 0
+    assert len(ds["y_val_uncapped"]) == len(ds["y_val"])
+    assert len(ds["val_window_units"]) == len(ds["y_val"])
+    assert len(ds["val_window_cycles"]) == len(ds["y_val"])
+    assert np.all(ds["y_val_uncapped"] >= ds["y_val"])
 
     # Each test window equals that engine's last W normalized cycles.
     lo, hi = np.array(ds["minmax"]["min"]), np.array(ds["minmax"]["max"])
