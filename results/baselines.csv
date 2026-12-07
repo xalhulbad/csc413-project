@@ -1,0 +1,5 @@
+baseline,description,W,R_max,num_params,n_runs,val_rmse_mean,val_rmse_std,test_rmse_mean,test_rmse_std,test_nasa_mean,test_nasa_std,test_bias_mean,test_bias_std,notes
+constant,Mean capped training target for every window,30,125,1,1,41.85346031123748,0.0,41.82827608258301,0.0,18227.55073792395,0.0,4.768131713867188,0.0,prediction=80.3 cycles
+linear_last,Least squares on the 14 sensors of the final cycle,30,125,15,1,21.776034865795406,0.0,21.596852531375475,0.0,1064.3429806904526,0.0,1.5902609201808071,0.0,
+linear_window,Ridge regression on the flattened window,30,125,421,1,17.81746138650731,0.0,17.085737284262333,0.0,463.5357785044858,0.0,0.47487783597839894,0.0,ridge lambda=10 (chosen on validation)
+mlp_window,Fully connected 420-128-32-1 network on the flattened window,30,125,58049,5,14.806778679720804,0.4083110432487256,15.252894545329207,0.2940956895704,383.09488641077576,32.29693943404141,0.5417505931854247,2.3080460326462715,mean best epoch=7.0
