@@ -230,3 +230,5 @@ CMAPSSData.zip
 
 # Windows download metadata created when copying files into WSL
 *:Zone.Identifier
+
+checkpoints/
