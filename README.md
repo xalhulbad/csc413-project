@@ -1,5 +1,5 @@
 # Predicting Engine Remaining Useful Life Using Recurrent Neural Networks
-
+[Introduction](#introduction) · [Model](#model) · [Data](#data) · [Training](#training) · [Results](#results) · [Ethical Considerations](#ethical-considerations) · [Reproducing the results](#reproducing-the-results) · [Authors](#authors) · [References](#references)
 
 ## Introduction
 
@@ -43,15 +43,6 @@ The default LSTM has **55,873** trainable parameters (counted by `count_paramete
 | Head, output layer | 32×1 weights + 1 bias | 33 |
 | **Total** | | **55,873** |
 
-The other cells differ only in the number of gate weight sets: a GRU has three and an Elman RNN has one.
-
-| Model | Recurrent layers | Head | Total |
-|---|---:|---:|---:|
-| Elman RNN, H = 64 | 5,120 + 8,320 | 2,113 | 15,553 |
-| GRU, H = 64 | 15,360 + 24,960 | 2,113 | 42,433 |
-| LSTM, H = 64 | 20,480 + 33,280 | 2,113 | 55,873 |
-| Elman RNN, H = 128 | 18,432 + 33,024 | 4,161 | 55,617 |
-
 ### Two examples from the test set
 
 Each test engine is scored once, at its last observed cycle. The plots below also show the model's prediction at every earlier cycle of the same engine, to show how the estimate evolves. Predictions are the mean over the five seeds of the default LSTM.
@@ -85,7 +76,6 @@ Each row is one operating cycle of one engine: engine id, cycle number, 3 operat
 
 Other facts that help interpret the results:
 
-- The training file has 20,631 rows and the test file has 13,096 rows.
 - With W = 30, there are 14,070 training windows, 3,661 validation windows, and 100 test windows (one per test engine).
 - About 30% of training targets sit exactly at the cap of 125, so "healthy" is the single most common label.
 - 33 test engines have a true RUL above 100 and 11 have a true RUL above 125. A model trained with a cap cannot predict those values correctly, which sets a floor on the test error (see Results).
@@ -105,10 +95,9 @@ All preprocessing is in `data/preprocess_data.py`. We do not use data augmentati
 
 ### Train, validation, and test split
 
-- **Split by engine, not by window.** Of the 100 training engines, 80 are used to fit the model and 20 are held out for validation (chosen at random with a fixed split seed of 42). Neighbouring windows from the same engine overlap in 29 of 30 cycles, so a random split over windows would put near-copies of training samples into validation and make validation error look far too good.
+- **Split by engine, not by window.** Of the 100 training engines, 80 are used to fit the model and 20 are held out for validation (chosen at random with a fixed split seed of 42). Neighbouring windows from the same engine overlap in 29 of 30 cycles, so a random split over windows would put near-copies of training samples into validation and overestimate the model's performance.
 - **Normalization statistics** come from the 80 fitting engines only, so nothing about validation or test engines leaks into the inputs.
 - **Test set.** The 100 engines in `test_FD001.txt` are never used for training, early stopping, or hyperparameter choices. Each contributes exactly one window (its last 30 cycles), scored against the **uncapped** true RUL from `RUL_FD001.txt`.
-- **Validation labels are capped; test labels are not.** This matters when comparing caps and is discussed under hyperparameter tuning.
 
 ## Training
 
@@ -118,11 +107,9 @@ All models are trained with Adam (learning rate 1e-3, batch size 64), mean squar
 
 ![Training curve of the default LSTM](figures/readme/training_curve.png)
 
-The curves show the default LSTM for all five seeds. Training loss drops quickly in the first few epochs and then decreases slowly. Validation loss follows it with more noise and flattens after roughly 30 to 40 epochs, while training loss keeps going down, which is the start of overfitting. Early stopping selects the checkpoint at the marked epoch (between epoch 14 and 49 depending on the seed, 34.6 on average). Validation RMSE at the selected checkpoints is 13.25 ± 0.36 cycles.
+The curves show the default LSTM for all five seeds. Training loss drops quickly in the first few epochs and then decreases slowly. Validation loss follows it with more noise and flattens after roughly 30 to 40 epochs, while training loss keeps going down, which is the start of overfitting. Early stopping selects the checkpoint at the marked epoch (epoch 34.6 on average), and the validation RMSE at the selected checkpoints is 13.25 ± 0.36 cycles.
 
 ### Hyperparameter tuning
-
-We tuned in two stages, and **every decision used only the 20 validation engines**.
 
 **Stage 1: optimizer and regularization settings** (`tune.py`). Starting from the default LSTM, we changed one setting at a time and trained each candidate with 3 seeds.
 
@@ -137,7 +124,7 @@ We tuned in two stages, and **every decision used only the 20 validation engines
 | larger batch | 1e-3 | 0.2 | 128 | 10 | 13.47 ± 0.24 |
 | more patience | 1e-3 | 0.2 | 64 | 15 | 13.04 ± 0.35 |
 
-All eight candidates land between 12.8 and 13.5 cycles, and the gaps between them are about the size of the seed-to-seed standard deviation. The higher learning rate has the lowest mean, but its advantage over the default is roughly one standard deviation with only three seeds. We therefore kept the default settings for all 60 runs instead of chasing a difference we could not distinguish from noise.
+All eight candidates land between 12.8 and 13.5 cycles, and the gaps between them are about the size of the seed-to-seed standard deviation. We therefore kept the default settings for all 60 runs instead of aiming for a difference we could not distinguish from noise.
 
 **Stage 2: design choices** (`train.py`). The validation results for the configurations at R_max = 125, 5 seeds each:
 
@@ -154,8 +141,8 @@ All eight candidates land between 12.8 and 13.5 cycles, and the gaps between the
 Validation RMSE for W = 10 and W = 20 is computed only on windows ending at cycle 30 or later, so that all three window lengths are scored on the same set of cycles.
 
 - **Window length:** validation clearly prefers W = 30, and the test set agrees.
-- **Cell type:** on validation the four models at W = 30 are within noise of each other, and the test set agrees. We kept the LSTM from the proposal as the default; validation gives no reason to prefer another cell.
-- **RUL cap: validation RMSE cannot choose it.** Validation RMSE is 9.26, 13.25, and 18.02 for caps of 100, 125, and 150, which seems to favour 100. But validation labels are capped at the same value the model was trained with, so a lower cap simply makes the validation task easier: there is less range to be wrong about. On the uncapped test labels the cap of 100 is clearly worse (17.20 against 14.70). The cap has to be judged against uncapped RUL, which is why we analyse it on the test set by RUL range in Results and treat R_max = 125 as the default from the proposal, not as a value selected by validation.
+- **Cell type:** on validation the four models at W = 30 are within noise of each other, and the test set agrees. We kept the LSTM from the proposal as the default.
+- **RUL cap: validation RMSE cannot choose it.** Validation labels are capped at the same value the model was trained with, so a lower cap simply makes the validation task easier as there is less range to be wrong about.
 
 ## Results
 
@@ -164,7 +151,7 @@ Validation RMSE for W = 10 and W = 20 is computed only on windows ending at cycl
 For test engine i, let d_i = (predicted RUL) − (true RUL) in cycles, measured at the engine's last observed cycle against the uncapped label.
 
 - **RMSE** = sqrt(mean of d_i²). Lower is better. It is in cycles and treats early and late errors the same.
-- **NASA score** S = sum over engines of s_i, where s_i = exp(−d_i / 13) − 1 if the prediction is early (d_i < 0) and s_i = exp(d_i / 10) − 1 if it is late (d_i ≥ 0). Lower is better. It grows exponentially with the error and penalizes late predictions more, because overestimating remaining life is the dangerous mistake. A few badly wrong engines can dominate it.
+- **NASA score** S = sum over engines of s_i, where s_i = exp(−d_i / 13) − 1 if the prediction is early (d_i < 0) and s_i = exp(d_i / 10) − 1 if it is late (d_i ≥ 0). Lower is better. It grows exponentially with the error and penalizes late predictions more, because overestimating remaining life is the dangerous mistake.
 
 We report mean ± standard deviation over 5 seeds.
 
@@ -187,7 +174,6 @@ We report mean ± standard deviation over 5 seeds.
 | LSTM | 64 | 30 | 100 | 55,873 | 17.20 ± 0.14 | 376 ± 8 | 307 |
 | LSTM | 64 | 30 | 150 | 55,873 | 18.27 ± 0.45 | 978 ± 157 | 245 |
 
-Training times are wall-clock on a CPU and depend on the machine and on how many runs share it, so they are only a rough guide to relative cost.
 
 ![Cell type and window length](figures/readme/cell_window_comparison.png)
 
@@ -206,24 +192,13 @@ Training times are wall-clock on a CPU and depend on the machine and on how many
 | Published: Transformer + LSTM (Chen, 2024) | | 13.14 | |
 | Published: GAN + CNN-LSTM (Tang, 2026) | | 12.15 | |
 
-Averaging the predictions of the five seeds (`results/seed_ensemble.csv`) improves every configuration slightly; for the default LSTM, RMSE goes from 14.70 to 14.44 and the NASA score from 374 to 349.
-
 **Findings on the three design choices:**
 
 - **(B) Window length matters most.** Going from W = 10 to 30 lowers test RMSE from about 19.1 to 14.7 and cuts the NASA score by almost a factor of four, for every cell type. We expected diminishing returns, but for the LSTM the improvement from 20 to 30 (about 2.5 cycles) is at least as large as from 10 to 20 (about 1.9), so the benefit has not levelled off within the range we tested.
-- **(A) Cell type barely matters.** At W = 30 the Elman RNN, GRU, LSTM, and wide Elman RNN all score between 14.5 and 14.7, well inside each other's standard deviations. We expected gated cells to pull ahead as windows got longer because of vanishing gradients in the Elman RNN. That did not happen: the Elman RNN with 15,553 parameters matches the LSTM with 55,873 and trains in about half the time. A 30-step window is apparently short enough for a plain RNN to carry the needed information.
+- **(A) Cell type barely matters.** At W = 30 the Elman RNN, GRU, LSTM, and wide Elman RNN all score between 14.5 and 14.7, well inside each other's standard deviations. We expected gated cells to pull ahead as windows got longer because of vanishing gradients in the Elman RNN. Therefore, a 30-step window is apparently short enough for a plain RNN to carry the needed information.
 - **(C) The cap of 125 gives the best RMSE**, as we expected. On the NASA score, 100 and 125 are tied (376 against 374) and 150 is much worse (978).
 
 ![RUL cap study](figures/readme/rul_cap_study.png)
-
-The cap trades one kind of error for another (`results/cap_regime_errors.csv`, mean signed error of the LSTM in cycles, by true RUL range):
-
-| True RUL of test engine | Engines | R_max = 100 | R_max = 125 | R_max = 150 |
-|---|---:|---:|---:|---:|
-| 50 or less | 33 | +0.9 | +1.1 | +1.4 |
-| 51 to 100 | 34 | +2.5 | +9.6 | +16.2 |
-| 101 to 125 | 22 | −16.4 | +0.2 | +12.1 |
-| above 125 | 11 | −37.1 | −20.8 | −9.2 |
 
 A low cap makes the model underestimate every healthy engine, because it is never trained to output more than the cap. A high cap removes that ceiling, but the model then has to tell apart healthy engines whose sensors look almost the same, and it overestimates mid-life engines by 12 to 16 cycles, which the NASA score punishes heavily.
 
@@ -239,37 +214,34 @@ A low cap makes the model underestimate every healthy engine, because it is neve
 
 ![Predictions along four test engines](figures/readme/sample_trajectories.png)
 
-![Compute cost and validation convergence](figures/readme/compute_and_learning.png)
 
 ### Did the method perform reasonably?
 
-We believe it did, for four reasons.
-
 1. **It matches the published result for the same kind of model.** Our plain LSTM scores 14.70 ± 0.39 and Tang (2026) reports 14.53 for a standard LSTM on FD001; the published number is within one standard deviation of ours. Our GRU (14.56) and Elman RNN (14.50) are equally close, and CAELSTM at 14.44, which adds a convolutional autoencoder and attention, is not meaningfully better. The more complex published hybrids are 1.5 to 2.5 cycles better (13.14 and 12.15), which is the price of our simpler architecture.
 2. **It beats simple baselines by a wide margin, and each step up in model class helps.** Always predicting the average gives 41.8. A linear model on the latest sensor readings gives 21.6, so the sensors carry real signal. A linear model on the whole window gives 17.1, so history matters. Nonlinear models on the window reach about 15.
-3. **Much of the remaining error comes from the problem, not the model.** Because the model is trained with a cap of 125 but tested on uncapped labels, even a model that predicted the capped target perfectly would score an RMSE of 3.7. The rest of the error is concentrated in mid-life engines, where sensor readings are noisy and the degradation trend is weak; training engines last anywhere from 128 to 362 cycles, so engines with similar early readings can have very different lifetimes. With only 80 fitting engines, there is limited data to learn that variation from.
+3. **Much of the remaining error comes from the problem itself.** Because the model is trained with a cap of 125 but tested on uncapped labels, even a model that predicted the capped target perfectly would score an RMSE of 3.7. The rest of the error is concentrated in mid-life engines, where sensor readings are noisy and the degradation trend is weak; training engines last anywhere from 128 to 362 cycles, so engines with similar early readings can have very different lifetimes. With only 80 fitting engines, there is limited data to learn that variation from.
 4. **Errors behave sensibly.** The model is most accurate close to failure and conservative for very healthy engines.
 
-Two results temper this. First, **recurrence adds only a little over a fully connected network on the same window**: 14.70 against 15.25 on test RMSE, and 374 against 383 on the NASA score, where the difference is well within seed noise. The recurrent models are clearly better on validation (13.25 against 14.81), so the advantage is real but modest. On a 30-cycle window with one operating condition, most of the benefit comes from seeing the window at all, not from how it is processed. Second, **the model's main weakness is the dangerous direction**: it overestimates mid-life engines, and those late predictions dominate the NASA score. Our hypothesis is that the capped target is the cause. During the flat part of the target the model is rewarded for answering "125" whenever the sensors look healthy, and an engine that degrades more slowly or later than average keeps looking healthy after its true RUL has started to fall. Lowering the cap to 100 reduces this bias (+2.5 instead of +9.6 for engines with 51 to 100 cycles left) but makes healthy engines much worse, so it does not improve the overall score.
+The model overestimates mid-life engines, and those late predictions dominate the NASA score. Our hypothesis is that the capped target is the cause. During the flat part of the target the model is rewarded for answering "125" whenever the sensors look healthy, and an engine that degrades more slowly or later than average keeps looking healthy after its true RUL has started to fall. Lowering the cap to 100 reduces this bias (+2.5 instead of +9.6 for engines with 51 to 100 cycles left) but makes healthy engines much worse, so it does not improve the overall score.
 
 ## Ethical Considerations
 
-**A use that could cause harm.** An RUL estimate is meant to help decide when to take an engine out of service. If an operator used this model's output to postpone an inspection or overhaul, a late prediction could keep a deteriorating engine flying. Our results show this is not hypothetical: the model overestimates remaining life for most test engines, and in the worst case by 43 cycles with all five seeds agreeing. There is also a commercial incentive to trust optimistic estimates, since delaying maintenance saves money. Errors in the other direction cost money and downtime but not safety, which is why we report the asymmetric NASA score and not only RMSE.
+An RUL estimate is meant to help decide when to take an engine out of service. If an operator used this model's output to postpone an inspection or overhaul, a late prediction could keep a deteriorating engine flying. Our results show this is not hypothetical: the model overestimates remaining life for most test engines, and in the worst case by 43 cycles with all five seeds agreeing. There is also a commercial incentive to trust optimistic estimates, since delaying maintenance saves money. Errors in the other direction cost money and downtime but not safety, which is why we report the asymmetric NASA score and not only RMSE.
 
-**Limitations of the model.**
+**Limitations of the model:**
 
 - It gives a single number with no uncertainty. The spread across seeds is small even when the prediction is badly wrong (engine 67), so agreement between models is not a sign of correctness.
 - It is trained to output at most 125 cycles, so it cannot be used to rank or schedule healthy engines.
 - It only sees the last 30 cycles and knows nothing about maintenance history, flight conditions, or the engine's age.
 - It will return a confident-looking estimate for any input, including engines or conditions it was never trained on.
 
-**Limitations of the data.**
+**Limitations of the data:**
 
-- The data is simulated. No real engine, sensor fault, or maintenance event is in it, and we have not tested the model on real engine data.
+- The data is simulated, and no real engine, sensor fault, or maintenance event is present in it.
 - FD001 has one operating condition and one fault mode. Real engines fly under many conditions and fail in many ways, and we did not evaluate on the other C-MAPSS subsets.
 - There are only 100 training engines, all run to failure. Real fleets are maintained before failure, so run-to-failure data is rare and the model's training distribution does not match how engines are actually operated.
 
-For these reasons the model should be treated as a study of modelling choices, not as a maintenance tool. Any real use would need validation on real engines across operating conditions, calibrated uncertainty, ongoing monitoring, and a qualified person making the final decision with established maintenance procedures taking precedence.
+For these reasons, any real use would need validation on real engines across operating conditions, calibrated uncertainty, ongoing monitoring, and a qualified person making the final decision with established maintenance procedures taking precedence.
 
 ## Reproducing the results
 
@@ -326,7 +298,7 @@ Seeds are fixed, but results are not bit-for-bit identical across machines, PyTo
 | Name | Contribution |
 |---|---|
 | Abdullah Safi | |
-| Ramin Riaz | |
+| Ramin Riaz | Reproduced the full set of experiments and updated the results and figures. Implemented baseline models and a seed-ensemble comparison to put the RNN results in context. Analysed the validation results behind the choice of window length, cell type and RUL cap. Authored the README, along with the Introduction, Limitations and Ethical Considerations sections of the final report. |
 | Sam Richer | |
 | William Constantin | |
 
