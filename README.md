@@ -275,9 +275,9 @@ pip install -r requirements.txt
    ```bash
    python baselines.py
    ```
-6. **Generate the vector PDF figures**
+6. **Generate the vector PDF figures** (error analysis and sample trajectories for the default LSTM)
    ```bash
-   python plot_results.py
+   python plot_results.py --focus-config lstm_H64_W30_R125
    ```
 7. **Generate the README figures and tables**
    ```bash
