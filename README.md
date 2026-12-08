@@ -194,7 +194,7 @@ We report mean ± standard deviation over 5 seeds.
 
 **Findings on the three design choices:**
 
-- **(B) Window length matters most.** Going from W = 10 to 30 lowers test RMSE from about 19.1 to 14.7 and cuts the NASA score by almost a factor of four, for every cell type. We expected diminishing returns, but for the LSTM the improvement from 20 to 30 (about 2.5 cycles) is at least as large as from 10 to 20 (about 1.9), so the benefit has not levelled off within the range we tested.
+- **(B) Window length matters most.** Going from W = 10 to 30 lowers test RMSE from about 19.1 to 14.7 and cuts the NASA score by almost a factor of four, for every cell type. We expected diminishing returns, but for the LSTM the improvement from 20 to 30 (about 2.5 cycles) is at least as large as from 10 to 20 (about 1.9), so we see no sign of levelling off within the range we tested (although the difference between the two gains is well within noise, see `results/significance.csv`).
 - **(A) Cell type barely matters.** At W = 30 the Elman RNN, GRU, LSTM, and wide Elman RNN all score between 14.5 and 14.7, well inside each other's standard deviations. We expected gated cells to pull ahead as windows got longer because of vanishing gradients in the Elman RNN. Therefore, a 30-step window is apparently short enough for a plain RNN to carry the needed information.
 - **(C) The cap of 125 gives the best RMSE**, as we expected. On the NASA score, 100 and 125 are tied (376 against 374) and 150 is much worse (978).
 
@@ -283,13 +283,17 @@ pip install -r requirements.txt
    ```bash
    python readme_assets.py
    ```
+8. **Significance tests** (paired bootstrap over test engines and permutation test over seeds; needs only `results/`)
+   ```bash
+   python significance.py
+   ```
 
 Seeds are fixed, but results are not bit-for-bit identical across machines, PyTorch versions, or thread counts. Expect differences of a few tenths of a cycle in RMSE, which is within the seed-to-seed standard deviation.
 
 ### Outputs
 
 - `checkpoints/`: trained model checkpoints and per-epoch histories (ignored by git)
-- `results/`: validation tuning logs, per-run and aggregated test metrics, per-engine test predictions, RUL-range error breakdowns, baseline results, seed-ensemble results, and data summary statistics
+- `results/`: validation tuning logs, per-run and aggregated test metrics, per-engine test predictions, RUL-range error breakdowns, baseline results, seed-ensemble results, data summary statistics, and significance tests
 - `figures/`: vector PDF plots
 - `figures/readme/`: PNG figures used in this README
 
