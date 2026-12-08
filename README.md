@@ -209,7 +209,7 @@ A low cap makes the model underestimate every healthy engine, because it is neve
 - **Accurate near failure, where it matters most.** For the 33 test engines with 50 cycles or less remaining, the default LSTM's RMSE is 4.7 cycles with almost no bias. Degradation is clearly visible in the sensors by then.
 - **Least accurate in mid-life.** For engines with 51 to 100 cycles remaining, RMSE is 19.2 and the model overestimates by 9.6 cycles on average. These engines have only just started to degrade, and the model often still reports them as nearly healthy (engine 67 above is the extreme case). This range produces 266 of the 374 NASA points.
 - **Cannot see beyond the cap.** For the 11 engines with true RUL above 125, the model underestimates by 20.8 cycles on average, since its output saturates near 125. This is by design, and it errs on the safe side.
-- **More late than early predictions.** With the seed-averaged prediction, 61 of 100 engines are predicted late, and late predictions account for 72% of the NASA score. Five engines alone contribute 45% of it.
+- **More late than early predictions.** With the seed-averaged prediction, 61 of 100 engines are predicted late. Averaged over the five seeds, late predictions account for 71% of the NASA score, and five engines alone contribute 45% of it.
 - **Typical error size.** With the seed-averaged prediction, 60 of 100 engines are within 10 cycles of the truth, 81 are within 20, and 5 are off by more than 30.
 
 ![Predictions along four test engines](figures/readme/sample_trajectories.png)
