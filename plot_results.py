@@ -282,11 +282,17 @@ def plot_error_analysis(preds_df, config_name_str, r_max, fig_dir):
     ax1.hist(late, bins=bins, color=COLORS["rnn"], alpha=0.85, edgecolor="#333333", linewidth=0.5, label=f"Late ($d\\geq 0$, n={len(late)})")
     ax1.axvline(0.0, color="#222222", linestyle="--", linewidth=1.0)
 
-    nasa_early = sub.loc[sub["error_mean"] < 0.0, "nasa_mean"].sum()
-    nasa_late = sub.loc[sub["error_mean"] >= 0.0, "nasa_mean"].sum()
-    total_nasa = nasa_early + nasa_late
+    # Share of the NASA score from late predictions, computed separately for each seed
+    # (classifying and scoring with that seed's own prediction) and then averaged, so it
+    # decomposes the same per-seed score S that the results tables report.
+    seed_cols = sorted(c for c in sub.columns if c.startswith("pred_seed"))
+    late_shares = []
+    for col in seed_cols:
+        d = sub[col].to_numpy(dtype=np.float64) - sub["true_rul"].to_numpy(dtype=np.float64)
+        s = np.where(d < 0.0, np.exp(-d / 13.0) - 1.0, np.exp(d / 10.0) - 1.0)
+        late_shares.append(s[d >= 0.0].sum() / s.sum())
     ax1.set_title(
-        f"(b) Error Distribution (Late share of $S$: {100.0 * nasa_late / total_nasa:.0f}%)"
+        f"(b) Error Distribution (Late share of $S$: {100.0 * np.mean(late_shares):.0f}%)"
     )
     ax1.set_xlabel("Prediction error $\\hat{y} - y$ (cycles)")
     ax1.set_ylabel("Number of test engines")
