@@ -299,7 +299,7 @@ Seeds are fixed, but results are not bit-for-bit identical across machines, PyTo
 |---|---|
 | Abdullah Safi | |
 | Ramin Riaz | Reproduced the full set of experiments and updated the results and figures. Implemented baseline models and a seed-ensemble comparison to put the RNN results in context. Analysed the validation results behind the choice of window length, cell type and RUL cap. Authored the README, along with the Introduction, Limitations and Ethical Considerations sections of the final report. |
-| Sam Richer | |
+| Sam Richer | Implemented validation-only hyperparameter tuning and updated the training pipeline with cycle-aligned validation metrics, deterministic seeding, and runtime logging. Ran the initial 12-configuration by 5-seed experiment grid on FD001. Built the held-out test evaluation pipeline for seed-aggregated RMSE, NASA score, inference latency, and RUL-regime error breakdowns. Created the plotting pipeline generating the vector PDF figures. |
 | William Constantin | |
 
 ## References
