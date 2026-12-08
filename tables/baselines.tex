@@ -1,0 +1,18 @@
+\begin{tabular}{lrccc}
+\toprule
+Model & Params & Val.\ RMSE & Test RMSE & Test $S$ \\
+\midrule
+Constant (mean training target) & 1 & $41.85$ & $41.83$ & $18{,}228$ \\
+Linear regression, final cycle only & 15 & $21.78$ & $21.60$ & $1{,}064$ \\
+Ridge regression, flattened window & 421 & $17.82$ & $17.09$ & $464$ \\
+Fully connected net, flattened window & 58{,}049 & $14.81 \pm 0.41$ & $15.25 \pm 0.29$ & $383 \pm 32$ \\
+\midrule
+\textbf{LSTM (ours, default)} & \textbf{55{,}873} & $\mathbf{13.25 \pm 0.36}$ & $\mathbf{14.70 \pm 0.39}$ & $\mathbf{374 \pm 58}$ \\
+LSTM (ours), 5 seeds averaged & $5\times$55{,}873 & -- & $14.44$ & $349$ \\
+\midrule
+Standard LSTM \citep{tang2026gan} & -- & -- & $14.53$ & -- \\
+CAELSTM \citep{elsherif2025caelstm} & -- & -- & $14.44$ & -- \\
+Transformer + LSTM \citep{chen2024transformer} & -- & -- & $13.14$ & -- \\
+GAN + CNN-LSTM \citep{tang2026gan} & -- & -- & $12.15$ & -- \\
+\bottomrule
+\end{tabular}

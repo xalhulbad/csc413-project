@@ -1,0 +1,14 @@
+\begin{tabular}{lrrrrc}
+\toprule
+Candidate & LR & Dropout & Batch & Patience & Val.\ RMSE \\
+\midrule
+Default & $1 \times 10^{-3}$ & 0.2 & 64 & 10 & $13.34 \pm 0.48$ \\
+Lower learning rate & $5 \times 10^{-4}$ & 0.2 & 64 & 10 & $13.50 \pm 0.09$ \\
+Higher learning rate & $2 \times 10^{-3}$ & 0.2 & 64 & 10 & $12.83 \pm 0.45$ \\
+Less dropout & $1 \times 10^{-3}$ & 0.1 & 64 & 10 & $13.15 \pm 0.16$ \\
+More dropout & $1 \times 10^{-3}$ & 0.3 & 64 & 10 & $13.15 \pm 0.27$ \\
+Smaller batch & $1 \times 10^{-3}$ & 0.2 & 32 & 10 & $13.33 \pm 0.64$ \\
+Larger batch & $1 \times 10^{-3}$ & 0.2 & 128 & 10 & $13.47 \pm 0.24$ \\
+More patience & $1 \times 10^{-3}$ & 0.2 & 64 & 15 & $13.04 \pm 0.34$ \\
+\bottomrule
+\end{tabular}
