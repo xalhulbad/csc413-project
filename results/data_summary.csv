@@ -1,0 +1,6 @@
+quantity,count,min,median,mean,max,std
+train engine length (cycles to failure),100,128.0,199.0,206.31,362.0,46.3427492067573
+test engine length (observed cycles),100,31.0,133.5,130.96,303.0,53.5934791751852
+test true RUL at last cycle (uncapped),100,7.0,86.0,75.52,145.0,41.76497009783111
+train window target (capped at 125),14070,0.0,87.0,80.28813077469793,125.0,41.78937122307639
+validation window target (capped at 125),3661,0.0,91.0,81.98169898934718,125.0,41.82489445448775

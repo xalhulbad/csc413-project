@@ -290,9 +290,11 @@ def plot_error_analysis(preds_df, config_name_str, r_max, fig_dir):
     )
     ax1.set_xlabel("Prediction error $\\hat{y} - y$ (cycles)")
     ax1.set_ylabel("Number of test engines")
-    ax1.set_ylim(0, 29)
+    # Leave room above the tallest bar so the legend does not cover it.
+    tallest = max(np.histogram(early, bins=bins)[0].max(), np.histogram(late, bins=bins)[0].max())
+    ax1.set_ylim(0, max(29, 1.4 * tallest))
     ax1.set_xlim(-46, 48)
-    ax1.legend(loc="upper left", frameon=True, framealpha=0.95)
+    ax1.legend(loc="upper right", frameon=True, framealpha=0.95)
 
     fig.savefig(fig_dir / "error_analysis.pdf", bbox_inches="tight")
     plt.close(fig)
@@ -310,7 +312,9 @@ def plot_sample_trajectories(preds_df, config_name_str, r_max, w, seeds, split_s
     u_low = int(eligible.sort_values("true_rul").iloc[0]["unit"])
     u_mid = int(eligible.iloc[(eligible["true_rul"] - 70.0).abs().argsort().iloc[0]]["unit"])
     u_high = int(eligible[eligible["true_rul"] > r_max].sort_values("true_rul", ascending=False).iloc[0]["unit"])
-    remaining = eligible[~eligible["unit"].isin([u_low, u_mid, u_high])]
+    # The worst engine is picked from all test engines, not only the long trajectories,
+    # so it is the engine with the highest NASA error in the whole test set.
+    remaining = sub_long[~sub_long["unit"].isin([u_low, u_mid, u_high])]
     u_worst = int(remaining.sort_values("nasa_mean", ascending=False).iloc[0]["unit"])
 
     selected = [
@@ -385,8 +389,15 @@ def plot_compute_and_learning(summary_df, seeds, ckpt_dir, fig_dir):
     ax0.set_title("(a) Accuracy vs. Training Time")
     ax0.set_xlabel("Wall-clock training time (s)")
     ax0.set_ylabel("Test RMSE (cycles)")
-    ax0.set_ylim(13.85, 16.35)
-    ax0.set_xlim(20, 195)
+    # Limits follow the data: training times depend on the machine the runs were made on.
+    time_lo = (w30["train_time_sec_mean"] - w30["train_time_sec_std"]).min()
+    time_hi = (w30["train_time_sec_mean"] + w30["train_time_sec_std"]).max()
+    rmse_lo = (w30["test_rmse_mean"] - w30["test_rmse_std"]).min()
+    rmse_hi = (w30["test_rmse_mean"] + w30["test_rmse_std"]).max()
+    time_pad = 0.08 * (time_hi - time_lo)
+    rmse_pad = 0.15 * (rmse_hi - rmse_lo)
+    ax0.set_xlim(max(0.0, time_lo - time_pad), time_hi + time_pad)
+    ax0.set_ylim(rmse_lo - rmse_pad, rmse_hi + rmse_pad)
 
     ax1 = axes[1]
     curve_specs = [
