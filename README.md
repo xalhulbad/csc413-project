@@ -287,6 +287,10 @@ pip install -r requirements.txt
    ```bash
    python significance.py
    ```
+9. **LaTeX tables for the report** (written to `tables/`)
+   ```bash
+   python make_tables.py
+   ```
 
 Seeds are fixed, but results are not bit-for-bit identical across machines, PyTorch versions, or thread counts. Expect differences of a few tenths of a cycle in RMSE, which is within the seed-to-seed standard deviation.
 
@@ -296,6 +300,7 @@ Seeds are fixed, but results are not bit-for-bit identical across machines, PyTo
 - `results/`: validation tuning logs, per-run and aggregated test metrics, per-engine test predictions, RUL-range error breakdowns, baseline results, seed-ensemble results, data summary statistics, and significance tests
 - `figures/`: vector PDF plots
 - `figures/readme/`: PNG figures used in this README
+- `tables/`: LaTeX tables for the report, generated from `results/`
 
 ## Authors
 
