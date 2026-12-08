@@ -64,6 +64,8 @@ We use the **FD001 subset of NASA's C-MAPSS turbofan engine degradation dataset*
 
 Each row is one operating cycle of one engine: engine id, cycle number, 3 operational settings, and 21 sensor readings (temperatures, pressures, spool speeds, and so on) with simulated sensor noise.
 
+We include these files in the repository even though data is normally not committed, because they are small (about 5.5 MB in total), plain text, never modified, and publicly released by NASA. Including them means the code runs straight after cloning, without a separate download. The original files are available from [NASA's Open Data Portal](https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data).
+
 ### Summary statistics
 
 | Quantity | Count | Min | Median | Mean | Max | Std |
